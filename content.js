@@ -52,6 +52,25 @@
     } catch (e) {}
   }
 
+  // Serializing the page is the expensive part of a scan, so only do it when
+  // the DOM changed since the last one. The observer disconnects on the first
+  // change it sees, so busy pages don't pay for tracking every mutation.
+  let pageChanged = true;
+  const changeWatcher = new MutationObserver(() => {
+    pageChanged = true;
+    changeWatcher.disconnect();
+  });
+
+  function watchForChange() {
+    pageChanged = false;
+    changeWatcher.observe(document, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      characterData: true
+    });
+  }
+
   function scanVimeo() {
     // 1. iframes whose src points at the Vimeo player.
     document.querySelectorAll('iframe[src*="player.vimeo.com"]').forEach((f) => {
@@ -114,8 +133,11 @@
       reported.clear();
       reportedVimeo.clear();
       reportedPatreonId = null;
+      pageChanged = true;
     }
     document.querySelectorAll("video").forEach(hook);
+    if (!pageChanged) return;
+    watchForChange();
     scanVimeo();
     scanPatreon();
   }
